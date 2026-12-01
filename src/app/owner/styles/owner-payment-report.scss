@@ -1,8 +1,13 @@
 // Owner /owner/payments — report transfer form (global bundle; keeps component style budget)
 
-.report-form-card {
+.panel-card.report-form-card {
   border: 1px solid #e0e7ff !important;
   box-shadow: 0 20px 48px -20px rgba(79, 70, 229, 0.28) !important;
+  overflow: visible !important;
+}
+
+.report-form-card .mat-mdc-card-content:last-child {
+  padding-bottom: 1.5rem;
 }
 
 .report-form-header {
@@ -581,6 +586,11 @@
   border-radius: 0.75rem;
 }
 
+.payments-tabs.mat-mdc-tab-group .mat-mdc-tab-body,
 .payments-tabs.mat-mdc-tab-group .mat-mdc-tab-body-content {
-  overflow: visible;
+  overflow: visible !important;
+}
+
+.payments-tabs.mat-mdc-tab-group .mat-mdc-tab-body-wrapper {
+  overflow: visible !important;
 }

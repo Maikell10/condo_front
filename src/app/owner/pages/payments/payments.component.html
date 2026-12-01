@@ -408,7 +408,7 @@
                   </div>
                   <button mat-flat-button color="primary" type="submit"
                     class="report-form-submit__btn"
-                    [disabled]="paymentForm.invalid || totalSelected() === 0 || isSubmitting()">
+                    [disabled]="!canSubmitReport()">
                     @if (isSubmitting()) {
                       <span class="report-form-submit__btn-inner">
                         <mat-spinner diameter="22"></mat-spinner>

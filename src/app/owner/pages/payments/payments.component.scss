@@ -105,33 +105,6 @@
   background: #eef2ff;
 }
 
-.bank-card {
-  border-radius: 1rem;
-  border: 1px solid #c7d2fe;
-  background: linear-gradient(145deg, #eef2ff, #fff);
-  padding: 1rem;
-}
-
-.bank-copy {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: 0.65rem;
-  border: 1px dashed #c7d2fe;
-  background: #fff;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: #6366f1;
-      background: #f5f3ff;
-    }
-  }
-}
-
 .recent-payment-row {
   display: flex;
   flex-wrap: wrap;

@@ -99,11 +99,12 @@ export class PaymentsComponent implements OnInit {
     bankAccount: ['', Validators.required],
     operationDate: ['', Validators.required],
     referenceNumber: ['', [Validators.required, Validators.minLength(6)]],
-    amount: ['', [Validators.required, Validators.min(0.1)]],
+    /** USD derivado de Bs.; se calcula al enviar si falta. */
+    amount: [''],
     amountLocal: ['', [Validators.required, Validators.min(0.01)]],
     operationType: ['same_bank', Validators.required],
-    /** Oculto en UI (sección C); se rellena con el correo del usuario logueado. */
-    email: ['', [Validators.required, Validators.email]],
+    /** Oculto en UI (sección C); opcional para validación del botón. */
+    email: [''],
   });
 
   selectedBankId = toSignal(this.paymentForm.get('bankAccount')!.valueChanges, { initialValue: null });
@@ -198,15 +199,8 @@ export class PaymentsComponent implements OnInit {
   ngOnInit() {
     const user = this.authService.userSignal();
     if (user) this.paymentForm.patchValue({ email: user.email });
-    this.paymentForm.get('amountLocal')!.valueChanges.subscribe((vesRaw) => {
-      const rate = this.tasaDelDia();
-      const ves = Number(vesRaw) || 0;
-      const usd = rate > 0 ? ves / rate : 0;
-      this.paymentForm.patchValue(
-        { amount: usd > 0 ? parseFloat(usd.toFixed(2)) : '' },
-        { emitEvent: false }
-      );
-    });
+    this.paymentForm.patchValue({ operationDate: new Date() });
+    this.paymentForm.get('amountLocal')!.valueChanges.subscribe(() => this.syncAmountUsdFromLocal());
     this.refreshData(true);
   }
 
@@ -231,6 +225,7 @@ export class PaymentsComponent implements OnInit {
           this.tasaDelDia.set(Number(rateRes.data.rate));
           const rawDate = rateRes.data.rate_date ? rateRes.data.rate_date.split('T')[0] : '';
           this.fechaTasa.set(rawDate);
+          this.syncAmountUsdFromLocal();
         }
 
         if (this.selection.selected.length) {
@@ -261,6 +256,32 @@ export class PaymentsComponent implements OnInit {
 
         this.banks.set((banks as any).data ?? []);
       });
+  }
+
+  private syncAmountUsdFromLocal(): void {
+    const rate = this.tasaDelDia();
+    const ves = Number(this.paymentForm.get('amountLocal')?.value) || 0;
+    const usd = rate > 0 ? ves / rate : 0;
+    this.paymentForm.patchValue(
+      { amount: usd > 0 ? parseFloat(usd.toFixed(2)) : '' },
+      { emitEvent: false }
+    );
+  }
+
+  /** Campos visibles del reporte; no exige recibos marcados si hay monto en Bs. */
+  canSubmitReport(): boolean {
+    if (this.isSubmitting()) return false;
+    const rate = this.tasaDelDia();
+    if (!rate || rate <= 0) return false;
+    const ves = this.montoReportadoVES();
+    if (ves < 0.01) return false;
+    const f = this.paymentForm;
+    const bank = f.get('bankAccount')?.value;
+    const date = f.get('operationDate')?.value;
+    const ref = String(f.get('referenceNumber')?.value ?? '').trim();
+    const op = f.get('operationType')?.value;
+    if (bank == null || bank === '' || !date || ref.length < 6 || !op) return false;
+    return true;
   }
 
   copyAccountNumber(value: string | undefined) {
@@ -304,14 +325,37 @@ export class PaymentsComponent implements OnInit {
       this.paymentForm.patchValue({ email: userEmail }, { emitEvent: false });
     }
 
-    if (this.paymentForm.valid && this.totalSelected() > 0 && !this.isSubmitting()) {
+    if (!this.canSubmitReport()) {
+      this.paymentForm.markAllAsTouched();
+      if (!this.tasaDelDia() || this.tasaDelDia() <= 0) {
+        this.snackBar.open('No hay tasa BCV cargada. Intenta Actualizar en la cabecera.', 'Cerrar', {
+          duration: 5000
+        });
+      } else if (this.montoReportadoVES() < 0.01) {
+        this.snackBar.open('Indica el monto transferido en bolívares.', 'Cerrar', { duration: 4000 });
+      }
+      return;
+    }
+
+    if (!this.isSubmitting()) {
       this.isSubmitting.set(true);
 
       const rawData = this.paymentForm.getRawValue();
       const formattedDate = new Date(rawData.operationDate).toISOString().split('T')[0];
 
       const amountLocalClean = parseFloat(Number(rawData.amountLocal).toFixed(2));
-      const amountUsd = parseFloat(Number(rawData.amount).toFixed(2));
+      const rate = this.tasaDelDia();
+      let amountUsd = parseFloat(Number(rawData.amount).toFixed(2));
+      if ((!amountUsd || amountUsd < 0.01) && rate > 0) {
+        amountUsd = parseFloat((amountLocalClean / rate).toFixed(2));
+      }
+      if (!amountUsd || amountUsd < 0.01) {
+        this.snackBar.open('No se pudo calcular el monto en USD. Revisa la tasa BCV.', 'Cerrar', {
+          duration: 5000
+        });
+        this.isSubmitting.set(false);
+        return;
+      }
 
       const payload = {
         ...rawData,
